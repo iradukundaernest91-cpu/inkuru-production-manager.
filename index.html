@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12202F">
+<meta name="description" content="Plan productions, assign tasks and track progress for INKURU Media.">
+<title>INKURU Media · Production Manager</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@90..110,400..700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  --ink:#12202F; --ink2:#1c3047; --paper:#F3F5F8; --card:#fff; --line:#DCE2EA; --text:#1b2633; --muted:#64748b;
+  --tally:#E5484D; --ok:#2f9e6e; --warn:#d99a1c; --info:#3b7ddd;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--text);font-size:15px;line-height:1.45;
+  padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.hidden{display:none!important}
+
+/* buttons & fields */
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:550}
+.btn:hover{background:#f0f3f7}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:var(--ink2)}
+.btn.danger{color:var(--tally);border-color:#f2c4c6}
+.btn.small{padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 4px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fff}
+textarea{min-height:80px;resize:vertical}
+.row{display:flex;gap:12px}.row>*{flex:1}
+
+/* auth */
+#auth,#pending{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--ink)}
+.authbox{width:100%;max-width:400px;background:#fff;border-radius:14px;padding:28px}
+.brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700}
+.brand img{width:34px;height:34px;border-radius:8px}
+.brand b{color:var(--tally)}
+.brand small{display:block;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0}
+.err{background:#fdecec;color:#a4262c;border-radius:8px;padding:9px 12px;margin-top:14px;font-size:14px}
+.okmsg{background:#e7f6ee;color:#1d6b49;border-radius:8px;padding:9px 12px;margin-top:14px;font-size:14px}
+.switch{margin-top:16px;text-align:center;font-size:14px;color:var(--muted)}
+.switch a{color:var(--info);cursor:pointer;font-weight:600}
+
+/* app shell */
+header.top{background:var(--ink);color:#fff;position:sticky;top:0;z-index:20}
+.topin{max-width:1280px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+header .brand{color:#fff;font-size:19px}
+nav{display:flex;gap:4px;flex:1;overflow-x:auto}
+nav button{background:none;border:0;color:#aebccd;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:550;white-space:nowrap}
+nav button:hover{color:#fff}
+nav button.on{background:var(--ink2);color:#fff;box-shadow:inset 0 -2px 0 var(--tally)}
+.badge{background:var(--tally);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:6px}
+.who{display:flex;align-items:center;gap:10px;font-size:14px}
+.who .rolepill{background:var(--ink2);border-radius:99px;padding:2px 10px;font-size:12px;text-transform:capitalize}
+.who .btn{background:transparent;color:#fff;border-color:#3a4f68}
+main{max-width:1280px;margin:0 auto;padding:22px 20px 60px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.head h2{font-size:24px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tools select{width:auto}
+
+/* dashboard */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.stat .n{font-size:30px;font-weight:700;line-height:1.1}
+.stat .l{color:var(--muted);font-size:13px}
+.stat.alert .n{color:var(--tally)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.panel h3{font-size:16px;margin-bottom:12px}
+.bar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.bar .lab{width:100px;color:var(--muted)}
+.bar .track{flex:1;height:10px;background:#eef1f5;border-radius:99px;overflow:hidden}
+.bar .fill{height:100%;border-radius:99px}
+.item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.item:first-of-type{border-top:0}
+.item small{color:var(--muted)}
+.empty{color:var(--muted);padding:14px 0;text-align:center}
+
+/* board */
+.board{display:grid;grid-template-columns:repeat(4,minmax(230px,1fr));gap:14px;overflow-x:auto;align-items:start}
+.col{background:#e9edf3;border-radius:var(--r);padding:10px;min-height:200px}
+.col.over{outline:2px dashed var(--info)}
+.col h3{font-size:14px;display:flex;justify-content:space-between;padding:2px 4px 10px}
+.col h3 span{color:var(--muted);font-weight:500}
+.card{background:#fff;border:1px solid var(--line);border-left:4px solid var(--info);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.card[draggable=true]{cursor:grab}
+.card.p-high{border-left-color:var(--tally)}.card.p-medium{border-left-color:var(--warn)}.card.p-low{border-left-color:var(--ok)}
+.card .t{font-weight:600;margin-bottom:4px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--muted)}
+.late{color:var(--tally);font-weight:600}
+
+/* projects */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.proj{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px}
+.proj p{margin:0;color:var(--muted);font-size:14px}
+.tag{display:inline-block;border-radius:99px;padding:1px 10px;font-size:12px;font-weight:600;background:#e8eef6;color:#345}
+.tag.active{background:#e1f1fb;color:#1c5f8f}.tag.completed{background:#e1f4ea;color:#1d6b49}.tag.on_hold{background:#fbf0d9;color:#8a6212}.tag.planning{background:#ece9f8;color:#4a3d90}
+.prog{height:8px;background:#eef1f5;border-radius:99px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ok)}
+.actions{display:flex;gap:6px;margin-top:auto}
+
+/* team */
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+th{background:#f7f9fb;color:var(--muted);font-weight:600}
+td select{width:auto;padding:5px 8px}
+.wrap{overflow-x:auto}
+.matrix td:not(:first-child),.matrix th:not(:first-child){text-align:center}
+
+/* modal + toast */
+#modal{position:fixed;inset:0;background:rgba(18,32,47,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+#modal.open{display:flex}
+.box{background:#fff;border-radius:14px;padding:22px;width:100%;max-width:520px;max-height:90vh;overflow:auto}
+.box h2{font-size:20px;margin-bottom:4px}
+.foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.ro{white-space:pre-wrap;background:#f7f9fb;border-radius:8px;padding:9px 11px;min-height:38px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;z-index:60;display:none}
+#toast.err2{background:var(--tally)}
+@media(prefers-reduced-motion:no-preference){.box{animation:pop .15s ease-out}@keyframes pop{from{transform:scale(.97);opacity:.5}}}
+
+/* ===== responsive + role themes ===== */
+button.stat{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+button.stat:hover{border-color:var(--info);box-shadow:0 0 0 1px var(--info)}
+.head .meta{margin-top:2px}
+body[data-app=work]{--paper:#F2F6FC}
+body[data-app=work] header.top{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+body[data-app=work] header .brand{color:var(--ink)}
+body[data-app=work] nav button{color:var(--muted)}
+body[data-app=work] nav button.on{background:#e6f0ff;color:#1c4fa0;box-shadow:none}
+body[data-app=work] .who .btn{color:var(--ink);border-color:var(--line)}
+body[data-app=work] .who .rolepill{background:#e6f0ff;color:#1c4fa0}
+body[data-app=work] .stat,body[data-app=work] .panel,body[data-app=work] .proj,body[data-app=work] .card{border-radius:16px}
+body[data-app=work] .stat .n{color:var(--info);font-size:36px}
+body[data-app=work] .head h2{font-size:28px}
+@media(min-width:900px){
+ body[data-app=console] #app{padding-left:232px}
+ body[data-app=console] header.top{position:fixed;inset:0 auto 0 0;width:232px}
+ body[data-app=console] .topin{flex-direction:column;align-items:stretch;flex-wrap:nowrap;max-width:none;margin:0;height:100%;padding:20px 14px;gap:22px}
+ body[data-app=console] nav{flex:none;flex-direction:column}
+ body[data-app=console] nav button{text-align:left}
+ body[data-app=console] nav button.on{box-shadow:inset 3px 0 var(--tally)}
+ body[data-app=console] .who{margin-top:auto;flex-direction:column;align-items:flex-start}
+}
+@media(max-width:899px){
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:30;flex:none;justify-content:space-around;background:var(--ink);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+ body[data-app=work] nav{background:#fff;border-top:1px solid var(--line)}
+ nav button{flex:1;padding:10px 4px;font-size:13px;text-align:center}
+ .topin{padding:8px 14px;gap:10px;flex-wrap:nowrap}.who{margin-left:auto}#whoName{display:none}
+ main{padding:16px 14px 100px}
+ .head h2{font-size:21px}
+ .board{grid-template-columns:repeat(4,82vw);scroll-snap-type:x mandatory}.col{scroll-snap-align:start}
+ .box .row,#signupForm .row{flex-direction:column;gap:0}
+ #toast{bottom:84px}
+}
+@media(max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<!-- Login / sign up -->
+<section id="auth" class="hidden">
+  <div class="authbox">
+    <div class="brand"><img src="icons/icon-192.png" alt="" onerror="this.style.display='none'"><div><span>INKURU<b>Media</b></span><small>Production Manager</small></div></div>
+    <form id="loginForm" autocomplete="on">
+      <label for="l_id">Username or email</label>
+      <input id="l_id" name="id" required autocomplete="username">
+      <label for="l_pw">Password</label>
+      <input id="l_pw" name="pw" type="password" required autocomplete="current-password">
+      <div id="l_msg"></div>
+      <div class="foot" style="margin-top:20px"><button class="btn primary" style="width:100%" type="submit">Sign in</button></div>
+      <div class="switch">Need an account? <a data-act="show-signup">Request access</a></div>
+    </form>
+    <form id="signupForm" class="hidden" autocomplete="on">
+      <label for="s_name">Full name</label>
+      <input id="s_name" name="name" required autocomplete="name">
+      <div class="row">
+        <div><label for="s_user">Username</label><input id="s_user" name="user" required pattern="[A-Za-z0-9_.\-]{3,30}" title="3–30 letters, numbers, dot, dash or underscore" autocomplete="username"></div>
+      </div>
+      <label for="s_email">Email</label>
+      <input id="s_email" name="email" type="email" required autocomplete="email">
+      <label for="s_pw">Password (min 8 characters)</label>
+      <input id="s_pw" name="pw" type="password" minlength="8" required autocomplete="new-password">
+      <div id="s_msg"></div>
+      <div class="foot" style="margin-top:20px"><button class="btn primary" style="width:100%" type="submit">Request access</button></div>
+      <div class="switch">Already have an account? <a data-act="show-login">Sign in</a></div>
+    </form>
+  </div>
+</section>
+
+<!-- Waiting for approval -->
+<section id="pending" class="hidden">
+  <div class="authbox">
+    <div class="brand"><span>INKURU<b>Media</b></span></div>
+    <h2 style="margin-top:18px">Waiting for approval</h2>
+    <p style="color:var(--muted)">Your account was created. An administrator needs to approve it and give you a role before you can open the workspace.</p>
+    <div class="foot"><button class="btn" data-act="refresh-me">Check again</button><button class="btn primary" data-act="logout">Sign out</button></div>
+  </div>
+</section>
+
+<!-- App -->
+<div id="app" class="hidden">
+  <header class="top"><div class="topin">
+    <div class="brand"><img src="icons/icon-192.png" alt="" onerror="this.style.display='none'"><span>INKURU<b>Media</b></span></div>
+    <nav id="nav"></nav>
+    <div class="who"><span id="whoName"></span><span class="rolepill" id="whoRole"></span><button class="btn small" data-act="logout">Sign out</button></div>
+  </div></header>
+  <main id="view"></main>
+</div>
+
+<div id="modal" role="dialog" aria-modal="true"></div>
+<div id="toast" role="status"></div>
+
+<script>
+/* ============ 1. CONFIG — paste your two Supabase values here ============ */
+const CONFIG = {
+  SUPABASE_URL: 'https://ilvhufixbmrswoyatqxe.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_g8fkwklXbR8CKxGzYxlePw_Rl7bsZTT'
+};
+
+/* ============ 2. Setup ============ */
+const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STATUS = [['todo','To do','#8a97a8'],['doing','In progress','#3b7ddd'],['review','In review','#d99a1c'],['done','Done','#2f9e6e']];
+const PSTATUS = { planning:'Planning', active:'Active', on_hold:'On hold', completed:'Completed' };
+const ROLES = ['admin','manager','editor','viewer'];
+const S = { me:null, users:[], projects:[], tasks:[], view:'dashboard', fProject:'', fMine:false };
+
+/* ============ 3. Permissions (UI mirrors the database rules) ============ */
+const role = () => S.me?.role;
+const isAdmin = () => role() === 'admin';
+const isMgr = () => ['admin','manager'].includes(role());
+const tabsFor = () => [['dashboard', isMgr() ? 'Dashboard' : role() === 'editor' ? 'My workspace' : 'Overview'], ['board','Task board'], ['projects','Projects'], ...(isMgr() ? [['team','Team']] : [])];
+const in7 = () => new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+const canMakeTask = () => ['admin','manager','editor'].includes(role());
+const canEditTask = t => isMgr() || (role() === 'editor' && (t.assignee === S.me.id || t.created_by === S.me.id));
+const canDelTask = t => isMgr() || (role() === 'editor' && t.created_by === S.me.id);
+const PERMS = [
+  ['View dashboard, board, projects, team', 1,1,1,1],
+  ['Create tasks', 1,1,1,0],
+  ['Edit / move tasks', 1,1,'Own',0],
+  ['Delete tasks', 1,1,'Own',0],
+  ['Create & edit projects', 1,1,0,0],
+  ['Delete projects', 1,0,0,0],
+  ['Approve users & change roles', 1,0,0,0]
+];
+
+/* ============ 4. Helpers ============ */
+function toast(msg, bad) {
+  const t = $('#toast'); t.textContent = msg; t.className = bad ? 'err2' : ''; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3200);
+}
+const today = () => new Date().toISOString().slice(0, 10);
+const fmt = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : 'No date';
+const overdue = t => t.due_date && t.due_date < today() && t.status !== 'done';
+const uname = id => { const u = S.users.find(x => x.id === id); return u ? (u.full_name || u.username) : 'Unassigned'; };
+const pname = id => S.projects.find(p => p.id === id)?.name || '—';
+const show = id => { ['auth','pending','app'].forEach(x => $('#' + x).classList.toggle('hidden', x !== id)); };
+function modal(html) { const m = $('#modal'); m.innerHTML = '<div class="box">' + html + '</div>'; m.classList.add('open'); }
+function closeModal() { $('#modal').classList.remove('open'); $('#modal').innerHTML = ''; }
+
+/* ============ 5. Auth ============ */
+async function startup() {
+  if (CONFIG.SUPABASE_URL.startsWith('PASTE')) {
+    show('auth'); $('#l_msg').innerHTML = '<div class="err">Setup missing: add your Supabase URL and anon key at the top of index.html.</div>'; return;
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') show('auth'); });
+  session ? enter() : show('auth');
+}
+
+async function enter() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return show('auth');
+  const { data: me, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  if (error || !me) { await sb.auth.signOut(); show('auth'); $('#l_msg').innerHTML = '<div class="err">Account profile not found. Contact an administrator.</div>'; return; }
+  S.me = me;
+  if (!me.approved) return show('pending');
+  await loadAll();
+  $('#whoName').textContent = me.full_name || me.username;
+  $('#whoRole').textContent = me.role;
+  document.body.dataset.app = isMgr() ? 'console' : 'work';
+  S.view = 'dashboard'; S.drill = ''; S.fProject = ''; S.fMine = false;
+  show('app'); render();
+}
+
+async function loadAll() {
+  const [u, p, t] = await Promise.all([
+    sb.from('profiles').select('*').order('full_name'),
+    sb.from('projects').select('*').order('created_at', { ascending:false }),
+    sb.from('tasks').select('*').order('created_at', { ascending:false })
+  ]);
+  if (u.error || p.error || t.error) { toast('Could not load data. Check your connection.', true); return; }
+  S.users = u.data; S.projects = p.data; S.tasks = t.data;
+}
+
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target), msg = $('#l_msg'); msg.innerHTML = '';
+  const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+  try {
+    let email = f.get('id').trim();
+    if (!email.includes('@')) {
+      const { data } = await sb.rpc('email_for_username', { u: email.toLowerCase() });
+      if (!data) throw new Error();
+      email = data;
+    }
+    const { error } = await sb.auth.signInWithPassword({ email, password: f.get('pw') });
+    if (error) throw new Error();
+    e.target.reset(); await enter();
+  } catch { msg.innerHTML = '<div class="err">Wrong username/email or password.</div>'; }
+  btn.disabled = false;
+});
+
+$('#signupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target), msg = $('#s_msg'); msg.innerHTML = '';
+  const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+  const user = f.get('user').trim().toLowerCase();
+  const { data: taken } = await sb.rpc('email_for_username', { u: user });
+  if (taken) { msg.innerHTML = '<div class="err">That username is taken. Choose another.</div>'; btn.disabled = false; return; }
+  const { data, error } = await sb.auth.signUp({
+    email: f.get('email').trim(), password: f.get('pw'),
+    options: { data: { username: user, full_name: f.get('name').trim() } }
+  });
+  btn.disabled = false;
+  if (error) { msg.innerHTML = '<div class="err">' + esc(error.message) + '</div>'; return; }
+  e.target.reset();
+  if (data.session) await enter();
+  else msg.innerHTML = '<div class="okmsg">Account created. Confirm your email if asked, then sign in. An administrator must approve you.</div>';
+});
+
+/* ============ 6. Navigation & rendering ============ */
+function render() {
+  const pending = S.users.filter(u => !u.approved).length;
+  const tabs = tabsFor(); if (!tabs.some(t => t[0] === S.view) && S.view !== 'list') S.view = 'dashboard';
+  $('#nav').innerHTML = tabs.map(([k, l]) =>
+    `<button class="${S.view === k || (S.view === 'list' && k === 'dashboard') ? 'on' : ''}" data-act="nav" data-v="${k}">${l}${k === 'team' && isAdmin() && pending ? `<span class="badge">${pending}</span>` : ''}</button>`).join('');
+  ({ dashboard:vDash, list:vList, board:vBoard, projects:vProjects, team:vTeam })[S.view]();
+}
+
+const DR = {
+  activeProj:['Active projects','p', p => p.status === 'active'],
+  openProj:['Open projects','p', p => p.status !== 'completed'],
+  openTasks:['Open tasks','t', t => t.status !== 'done'],
+  mine:['Assigned to me','t', t => t.assignee === S.me.id && t.status !== 'done'],
+  week:['Due in 7 days','t', t => t.assignee === S.me.id && t.status !== 'done' && t.due_date && t.due_date >= today() && t.due_date <= in7()],
+  late:['Overdue','t', t => overdue(t) && (isMgr() || t.assignee === S.me.id)],
+  done:['Completed','t', t => t.status === 'done' && (role() !== 'editor' || t.assignee === S.me.id)]
+};
+const SETS = { mgr:['activeProj','openProj','openTasks','mine','late','done'], editor:['mine','week','late','done'], viewer:['activeProj','openProj','openTasks','done'] };
+const cnt = k => (DR[k][1] === 'p' ? S.projects : S.tasks).filter(DR[k][2]).length;
+const taskRow = t => `<div class="item" data-act="task" data-id="${t.id}"><div>${esc(t.title)}<br><small>${esc(pname(t.project_id))} · ${esc(uname(t.assignee))}</small></div><span class="${overdue(t) ? 'late' : ''}">${STATUS.find(s => s[0] === t.status)[1]} · ${fmt(t.due_date)}</span></div>`;
+
+function vDash() {
+  const ed = role() === 'editor', set = isMgr() ? SETS.mgr : SETS[ed ? 'editor' : 'viewer'];
+  const title = isMgr() ? 'Command center' : ed ? 'Hi ' + esc((S.me.full_name || S.me.username).split(' ')[0]) : 'Overview';
+  const sub = isMgr() ? 'Every production at a glance. Tap a number to see what is behind it.' : ed ? 'Your tasks and deadlines. Tap a number to open the list.' : 'A read-only view of our productions. Tap a number to open the list.';
+  const open = S.tasks.filter(t => t.status !== 'done'), mine = open.filter(t => t.assignee === S.me.id);
+  const scope = ed ? S.tasks.filter(t => t.assignee === S.me.id) : S.tasks, total = scope.length || 1;
+  const next = (ed ? mine : open).filter(t => t.due_date).sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 6);
+  $('#view').innerHTML = `
+  <div class="head"><div><h2>${title}</h2><div class="meta">${sub}</div></div></div>
+  <div class="stats">${set.map(k => `<button class="stat ${k === 'late' && cnt(k) ? 'alert' : ''}" data-act="drill" data-k="${k}"><div class="n">${cnt(k)}</div><div class="l">${DR[k][0]}</div></button>`).join('')}</div>
+  <div class="grid2">
+    <div class="panel"><h3>${ed ? 'My tasks by stage' : 'Tasks by stage'}</h3>
+      ${STATUS.map(([k, l, c]) => { const n = scope.filter(t => t.status === k).length; return `<div class="bar"><span class="lab">${l}</span><div class="track"><div class="fill" style="width:${n / total * 100}%;background:${c}"></div></div><b>${n}</b></div>`; }).join('')}
+    </div>
+    <div class="panel"><h3>Next deadlines</h3>${next.length ? next.map(taskRow).join('') : '<div class="empty">No upcoming deadlines.</div>'}</div>
+    ${role() !== 'viewer' ? `<div class="panel"><h3>My tasks</h3>${mine.length ? mine.slice(0, 8).map(taskRow).join('') : '<div class="empty">Nothing assigned to you.</div>'}</div>` : ''}
+    ${isMgr() ? `<div class="panel"><h3>What each role can do</h3><div class="wrap"><table class="matrix"><tr><th></th><th>Admin</th><th>Manager</th><th>Editor</th><th>Viewer</th></tr>
+      ${PERMS.map(r => `<tr><td>${r[0]}</td>${r.slice(1).map(v => `<td>${v === 1 ? '✓' : v === 0 ? '–' : v}</td>`).join('')}</tr>`).join('')}</table></div></div>` : ''}
+  </div>`;
+}
+
+function vList() {
+  const d = DR[S.drill]; if (!d) { S.view = 'dashboard'; return vDash(); }
+  const list = (d[1] === 'p' ? S.projects : S.tasks).filter(d[2]);
+  if (d[1] === 'p') return vProjects(list, d[0], true);
+  $('#view').innerHTML = `<div class="head"><div><button class="btn small" data-act="back">← Dashboard</button><h2 style="margin-top:8px">${d[0]} (${list.length})</h2></div>${canMakeTask() ? '<button class="btn primary" data-act="new-task">New task</button>' : ''}</div>
+  <div class="panel">${list.length ? list.map(taskRow).join('') : '<div class="empty">Nothing here.</div>'}</div>`;
+}
+
+function vBoard() {
+  let tasks = S.tasks;
+  if (S.fProject) tasks = tasks.filter(t => t.project_id === S.fProject);
+  if (S.fMine) tasks = tasks.filter(t => t.assignee === S.me.id);
+  $('#view').innerHTML = `
+  <div class="head"><h2>Task board</h2><div class="tools">
+    <select data-f="project" aria-label="Filter by project"><option value="">All projects</option>${S.projects.map(p => `<option value="${p.id}" ${S.fProject === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+    <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" data-f="mine" ${S.fMine ? 'checked' : ''}> My tasks</label>
+    ${canMakeTask() ? '<button class="btn primary" data-act="new-task">New task</button>' : ''}
+  </div></div>
+  <div class="board">${STATUS.map(([k, l]) => {
+    const list = tasks.filter(t => t.status === k);
+    return `<div class="col" data-col="${k}"><h3>${l}<span>${list.length}</span></h3>${list.map(t => `
+      <div class="card p-${t.priority}" data-act="task" data-id="${t.id}" draggable="${canEditTask(t)}">
+        <div class="t">${esc(t.title)}</div>
+        <div class="meta"><span>${esc(pname(t.project_id))}</span><span>${esc(uname(t.assignee))}</span>${t.due_date ? `<span class="${overdue(t) ? 'late' : ''}">${fmt(t.due_date)}</span>` : ''}</div>
+      </div>`).join('') || '<div class="empty">Empty</div>'}</div>`;
+  }).join('')}</div>`;
+}
+
+function vProjects(list = S.projects, title = 'Projects', back = false) {
+  $('#view').innerHTML = `
+  <div class="head"><div>${back ? '<button class="btn small" data-act="back">← Dashboard</button>' : ''}<h2${back ? ' style="margin-top:8px"' : ''}>${title}${back ? ' (' + list.length + ')' : ''}</h2></div>${isMgr() ? '<button class="btn primary" data-act="new-project">New project</button>' : ''}</div>
+  <div class="pgrid">${list.map(p => {
+    const ts = S.tasks.filter(t => t.project_id === p.id), done = ts.filter(t => t.status === 'done').length;
+    const pct = ts.length ? Math.round(done / ts.length * 100) : 0;
+    return `<div class="proj"><div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(p.name)}</h3><span class="tag ${p.status}">${PSTATUS[p.status]}</span></div>
+      <p>${esc(p.description) || 'No description.'}</p>
+      <div class="prog"><i style="width:${pct}%"></i></div>
+      <div class="meta"><span>${done}/${ts.length} tasks done</span><span>Due ${fmt(p.due_date)}</span></div>
+      <div class="actions"><button class="btn small" data-act="proj-tasks" data-id="${p.id}">View tasks</button>
+      ${isMgr() ? `<button class="btn small" data-act="edit-project" data-id="${p.id}">Edit</button>` : ''}
+      ${isAdmin() ? `<button class="btn small danger" data-act="del-project" data-id="${p.id}">Delete</button>` : ''}</div></div>`;
+  }).join('') || '<div class="empty">No projects yet.</div>'}</div>`;
+}
+
+function vTeam() {
+  $('#view').innerHTML = `
+  <div class="head"><h2>Team</h2></div>
+  <div class="wrap"><table><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Open tasks</th></tr>
+  ${S.users.map(u => {
+    const self = u.id === S.me.id, n = S.tasks.filter(t => t.assignee === u.id && t.status !== 'done').length;
+    const roleCell = isAdmin() && !self
+      ? `<select data-act="set-role" data-id="${u.id}">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`
+      : `<span style="text-transform:capitalize">${u.role}</span>`;
+    const stCell = isAdmin() && !self
+      ? `<button class="btn small ${u.approved ? '' : 'primary'}" data-act="toggle-approve" data-id="${u.id}">${u.approved ? 'Deactivate' : 'Approve'}</button>`
+      : (u.approved ? 'Active' : 'Pending');
+    return `<tr><td>${esc(u.full_name) || '—'}${self ? ' (you)' : ''}</td><td>${esc(u.username)}</td><td>${roleCell}</td><td>${stCell}</td><td>${n}</td></tr>`;
+  }).join('')}</table></div>
+  ${isAdmin() ? '<p style="color:var(--muted);font-size:13px">New sign-ups appear here as Pending. Approve them and choose a role. You can’t change your own role.</p>' : ''}`;
+}
+
+/* ============ 7. Task & project dialogs ============ */
+function taskModal(t) {
+  const isNew = !t, edit = isNew ? canMakeTask() : canEditTask(t);
+  t = t || { title:'', description:'', status:'todo', priority:'medium', project_id:S.fProject || S.projects[0]?.id || '', assignee:'', due_date:'' };
+  if (isNew && !S.projects.length) return toast('Create a project first.', true);
+  const users = S.users.filter(u => u.approved);
+  if (!edit) {
+    return modal(`<h2>${esc(t.title)}</h2><div class="meta" style="margin-bottom:8px">${esc(pname(t.project_id))} · ${STATUS.find(s => s[0] === t.status)[1]} · ${esc(t.priority)} priority</div>
+      <label>Description</label><div class="ro">${esc(t.description) || 'No description.'}</div>
+      <label>Assigned to</label><div class="ro">${esc(uname(t.assignee))}</div>
+      <label>Due</label><div class="ro">${fmt(t.due_date)}</div>
+      <div class="foot"><button class="btn" data-act="close">Close</button></div>`);
+  }
+  modal(`<h2>${isNew ? 'New task' : 'Edit task'}</h2>
+  <form id="taskForm" data-id="${t.id || ''}">
+    <label>Title</label><input name="title" required value="${esc(t.title)}">
+    <label>Project</label><select name="project_id" required>${S.projects.map(p => `<option value="${p.id}" ${p.id === t.project_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+    <label>Description</label><textarea name="description">${esc(t.description)}</textarea>
+    <div class="row"><div><label>Stage</label><select name="status">${STATUS.map(([k, l]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div><label>Priority</label><select name="priority">${['low','medium','high'].map(x => `<option ${t.priority === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
+    <div class="row"><div><label>Assigned to</label><select name="assignee"><option value="">Unassigned</option>${users.map(u => `<option value="${u.id}" ${u.id === t.assignee ? 'selected' : ''}>${esc(u.full_name || u.username)}</option>`).join('')}</select></div>
+    <div><label>Due date</label><input type="date" name="due_date" value="${t.due_date || ''}"></div></div>
+    <div class="foot">${!isNew && canDelTask(t) ? '<button type="button" class="btn danger" data-act="del-task" data-id="' + t.id + '" style="margin-right:auto">Delete</button>' : ''}
+    <button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary">Save task</button></div>
+  </form>`);
+}
+
+function projectModal(p) {
+  const isNew = !p; p = p || { name:'', description:'', status:'active', due_date:'' };
+  modal(`<h2>${isNew ? 'New project' : 'Edit project'}</h2>
+  <form id="projForm" data-id="${p.id || ''}">
+    <label>Name</label><input name="name" required value="${esc(p.name)}">
+    <label>Description</label><textarea name="description">${esc(p.description)}</textarea>
+    <div class="row"><div><label>Status</label><select name="status">${Object.entries(PSTATUS).map(([k, l]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div><label>Due date</label><input type="date" name="due_date" value="${p.due_date || ''}"></div></div>
+    <div class="foot"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary">Save project</button></div>
+  </form>`);
+}
+
+/* ============ 8. Saving ============ */
+async function after(error, okMsg) {
+  if (error) return toast(error.message.includes('row-level') ? 'Your role does not allow this.' : error.message, true);
+  closeModal(); await loadAll(); render(); toast(okMsg);
+}
+
+document.addEventListener('submit', async e => {
+  const id = e.target.dataset.id;
+  if (e.target.id === 'taskForm') {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    f.assignee = f.assignee || null; f.due_date = f.due_date || null;
+    const { error } = id ? await sb.from('tasks').update(f).eq('id', id) : await sb.from('tasks').insert(f);
+    after(error, 'Task saved');
+  }
+  if (e.target.id === 'projForm') {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target)); f.due_date = f.due_date || null;
+    const { error } = id ? await sb.from('projects').update(f).eq('id', id) : await sb.from('projects').insert(f);
+    after(error, 'Project saved');
+  }
+});
+
+/* ============ 9. Clicks, filters, drag & drop ============ */
+document.addEventListener('click', async e => {
+  if (e.target.id === 'modal') return closeModal();
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const { act, id, v } = el.dataset;
+  if (act === 'nav') { S.view = v; render(); }
+  else if (act === 'logout') { await sb.auth.signOut(); S.me = null; delete document.body.dataset.app; show('auth'); }
+  else if (act === 'refresh-me') enter();
+  else if (act === 'show-signup') { $('#loginForm').classList.add('hidden'); $('#signupForm').classList.remove('hidden'); }
+  else if (act === 'show-login') { $('#signupForm').classList.add('hidden'); $('#loginForm').classList.remove('hidden'); }
+  else if (act === 'drill') { S.drill = el.dataset.k; S.view = 'list'; render(); scrollTo(0, 0); }
+  else if (act === 'back') { S.view = 'dashboard'; render(); }
+  else if (act === 'close') closeModal();
+  else if (act === 'new-task') taskModal();
+  else if (act === 'task') taskModal(S.tasks.find(t => t.id === id));
+  else if (act === 'new-project') projectModal();
+  else if (act === 'edit-project') projectModal(S.projects.find(p => p.id === id));
+  else if (act === 'proj-tasks') { S.fProject = id; S.view = 'board'; render(); }
+  else if (act === 'del-task') {
+    if (!confirm('Delete this task?')) return;
+    const { error } = await sb.from('tasks').delete().eq('id', id); after(error, 'Task deleted');
+  }
+  else if (act === 'del-project') {
+    if (!confirm('Delete this project and all its tasks?')) return;
+    const { error } = await sb.from('projects').delete().eq('id', id); after(error, 'Project deleted');
+  }
+  else if (act === 'toggle-approve') {
+    const u = S.users.find(x => x.id === id);
+    const { error } = await sb.from('profiles').update({ approved: !u.approved }).eq('id', id); after(error, u.approved ? 'User deactivated' : 'User approved');
+  }
+});
+
+document.addEventListener('change', async e => {
+  const el = e.target;
+  if (el.dataset.f === 'project') { S.fProject = el.value; render(); }
+  if (el.dataset.f === 'mine') { S.fMine = el.checked; render(); }
+  if (el.dataset.act === 'set-role') {
+    const { error } = await sb.from('profiles').update({ role: el.value }).eq('id', el.dataset.id); after(error, 'Role updated');
+  }
+});
+
+let dragId = null;
+document.addEventListener('dragstart', e => { const c = e.target.closest?.('.card'); if (c) { dragId = c.dataset.id; e.dataTransfer.effectAllowed = 'move'; } });
+document.addEventListener('dragover', e => { const col = e.target.closest?.('.col'); if (col && dragId) { e.preventDefault(); col.classList.add('over'); } });
+document.addEventListener('dragleave', e => e.target.closest?.('.col')?.classList.remove('over'));
+document.addEventListener('drop', async e => {
+  const col = e.target.closest?.('.col'); if (!col || !dragId) return;
+  e.preventDefault(); col.classList.remove('over');
+  const t = S.tasks.find(x => x.id === dragId); dragId = null;
+  if (!t || t.status === col.dataset.col) return;
+  const old = t.status; t.status = col.dataset.col; render();
+  const { error } = await sb.from('tasks').update({ status: t.status }).eq('id', t.id);
+  if (error) { t.status = old; render(); toast('Your role does not allow moving this task.', true); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+startup();
+</script>
+</body>
+</html>
